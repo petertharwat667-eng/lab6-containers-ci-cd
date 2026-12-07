@@ -25,12 +25,30 @@ jobs:
           if [ "$VARIANT" = broken ]; then broken=true; fi
           docker build --build-arg BUILD_ID="$GITHUB_SHA-$GITHUB_RUN_ID-$VARIANT" --build-arg BROKEN="$broken" -t lab6:candidate .
           docker image inspect lab6:candidate --format '{{.Id}}' > image-id.txt
+      
       - name: Test candidate image
         shell: bash
         run: |
           set -o pipefail
           docker run -d --name lab6-test -p 127.0.0.1:8080:8080 lab6:candidate
+
+          ready=false
+          for i in {1..30}; do
+            if curl -fsS http://127.0.0.1:8080/health >/dev/null; then
+              ready=true
+              break
+            fi
+            sleep 1
+          done
+
+          if [ "$ready" != true ]; then
+            docker logs lab6-test
+            echo "Container did not become ready"
+            exit 1
+          fi
+
           python3 test_probe.py 2>&1 | tee test-report.txt
+
       - name: Deploy same image to temporary staging
         shell: bash
         run: |
