@@ -55,9 +55,27 @@ jobs:
           docker logs lab6-test > test-container.log 2>&1
           docker rm -f lab6-test
           docker run -d --name lab6-stage -p 127.0.0.1:8080:8080 lab6:candidate
+          
           docker inspect lab6-stage --format '{{.Image}}' > deployed-image-id.txt
           diff image-id.txt deployed-image-id.txt
+
+          ready=false
+          for i in {1..30}; do
+            if curl -fsS http://127.0.0.1:8080/health >/dev/null; then
+              ready=true
+              break
+            fi
+            sleep 1
+          done
+
+          if [ "$ready" != true ]; then
+            docker logs lab6-stage
+            echo "Staging container did not become ready"
+            exit 1
+          fi
+
           python3 test_probe.py > smoke-report.txt 2>&1
+
           echo 'Temporary staging passed. Runner cleanup removes this service.' >> smoke-report.txt
       - name: Capture evidence
         if: always()
